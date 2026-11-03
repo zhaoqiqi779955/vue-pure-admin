@@ -27,6 +27,10 @@ const props = defineProps({
   unit: {
     type: String,
     default: ""
+  },
+  showSymbol: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -70,7 +74,7 @@ function formatTooltip(params: unknown) {
 }
 
 watch(
-  () => [props.dates, props.series, props.unit],
+  () => [props.dates, props.series, props.unit, props.showSymbol],
   async () => {
     await nextTick();
 
@@ -110,7 +114,7 @@ watch(
         name: item.name,
         type: "line",
         smooth: true,
-        showSymbol: false,
+        showSymbol: props.showSymbol,
         connectNulls: false,
         data: item.data
       }))

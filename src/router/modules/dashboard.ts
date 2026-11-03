@@ -6,7 +6,7 @@ export default {
   path: "/dashboard",
   name: "Dashboard",
   component: Layout,
-  redirect: "/dashboard/zhongxin-short",
+  redirect: "/dashboard/core-data",
   meta: {
     icon: "ri/dashboard-line",
     title: $t("menus.pureDashboard"),
@@ -14,7 +14,7 @@ export default {
   },
   children: [
     {
-      path: "/dashboard/zhongxin-short",
+      path: "/dashboard/core-data",
       name: "DashboardZhongxinShort",
       component: () => import("@/views/dashboard/zhongxin-short/index.vue"),
       meta: {
@@ -35,6 +35,14 @@ export default {
       component: () => import("@/views/dashboard/macro-liquidity/index.vue"),
       meta: {
         title: $t("menus.pureMacroLiquidity")
+      }
+    },
+    {
+      path: "/dashboard/stock-info",
+      name: "DashboardStockInfo",
+      component: () => import("@/views/dashboard/stock-info/index.vue"),
+      meta: {
+        title: "个股信息"
       }
     }
   ]

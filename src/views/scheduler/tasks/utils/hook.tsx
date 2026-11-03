@@ -20,8 +20,11 @@ export const dataTypeOptions: Array<{
   label: string;
   value: DataUpdateType;
 }> = [
+  { label: "A 股巴菲特指标", value: "a_share_buffett_indicator" },
   { label: "核心 ETF", value: "core_etf" },
+  { label: "核心ETF全市场统计", value: "core_etf_market_stats" },
   { label: "大盘核心", value: "market_core" },
+  { label: "沪深 A 股 TRIN", value: "trin" },
   { label: "核心指数", value: "market_indices" },
   { label: "中信空单", value: "zhongxin_future" },
   { label: "红利低波", value: "dividend_low_vol" },
@@ -111,8 +114,11 @@ function getSchedulerSubmissionLabel(status: string | null) {
 
 function getSchedulerJobLabel(jobName: string) {
   const labels: Record<string, string> = {
+    a_share_buffett_indicator_daily: "A 股巴菲特指标定时更新",
     core_etf_daily: "核心 ETF 定时更新",
+    core_etf_market_stats_daily: "核心ETF全市场统计定时更新",
     market_core_daily: "大盘核心定时更新",
+    trin_daily: "沪深 A 股 TRIN 定时更新",
     market_indices_daily: "核心指数定时更新",
     zhongxin_future_daily: "中信空单定时更新",
     dividend_low_vol_daily: "红利低波定时更新",

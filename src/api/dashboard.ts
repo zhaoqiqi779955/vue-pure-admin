@@ -110,6 +110,83 @@ export type MarketCoreDataResult = {
   items: MarketCoreDataItem[];
 };
 
+export type TrinDataItem = {
+  date: string;
+  source: string;
+  quality: "fresh";
+  collected_at: string;
+  trin: number | null;
+  advancing_count: number;
+  declining_count: number;
+  advancing_volume_shares: number;
+  declining_volume_shares: number;
+  flat_count: number;
+  suspended_count: number;
+  universe_count: number;
+  market_date: string;
+  calculation_version: string;
+  undefined_reason: string | null;
+  sources: Record<string, unknown>;
+};
+
+export type TrinDataResult = {
+  start_date: string;
+  end_date: string;
+  expected_trade_dates: string[];
+  items: TrinDataItem[];
+};
+
+type TrinDailyResult = Omit<TrinDataResult, "items"> & {
+  data_type: "trin";
+  items: Array<
+    Pick<TrinDataItem, "date" | "source" | "quality" | "collected_at"> & {
+      value: Omit<TrinDataItem, "date" | "source" | "quality" | "collected_at">;
+    }
+  >;
+};
+
+export type AShareBuffettIndicatorDataParams = {
+  start_date: string;
+  end_date: string;
+};
+
+type AShareBuffettIndicatorSource = Record<
+  string,
+  string | number | boolean | null | string[] | undefined
+>;
+
+export type AShareBuffettIndicatorDataItem = {
+  date: string;
+  source: string;
+  quality: "fresh";
+  collected_at: string;
+  buffett_indicator_percent: number;
+  total_market_cap_yi: number;
+  market_caps_yi: {
+    shanghai: number;
+    shenzhen: number;
+    beijing: number;
+  };
+  market_date: string;
+  gdp_ttm_yi: number;
+  gdp_period: string;
+  gdp_published_at: string;
+  gdp_components: {
+    current_ytd_yi: number | null;
+    previous_same_period_yi: number | null;
+    previous_full_year_yi: number | null;
+  };
+  calculation_version: string;
+  sources: {
+    market_cap: AShareBuffettIndicatorSource;
+    gdp: AShareBuffettIndicatorSource;
+  };
+};
+
+export type AShareBuffettIndicatorDataResult = {
+  items: AShareBuffettIndicatorDataItem[];
+};
+
 type MarketCoreDailyItem = {
   date: string;
   source: string;
@@ -119,6 +196,24 @@ type MarketCoreDailyItem = {
     MarketCoreDataItem,
     "date" | "source" | "quality" | "collected_at"
   >;
+};
+
+type AShareBuffettIndicatorDailyItem = {
+  date: string;
+  source: string;
+  quality: "fresh";
+  collected_at: string;
+  value: Omit<
+    AShareBuffettIndicatorDataItem,
+    "date" | "source" | "quality" | "collected_at"
+  >;
+};
+
+type AShareBuffettIndicatorDailyResult = {
+  data_type: "a_share_buffett_indicator";
+  start_date: string;
+  end_date: string;
+  items: AShareBuffettIndicatorDailyItem[];
 };
 
 type MarketCoreDailyResult = {
@@ -163,6 +258,53 @@ export type CoreETFDataResult = {
   start_date: string;
   end_date: string;
   items: CoreETFDataItem[];
+};
+
+export type CoreETFMarketIndexCode = "000016" | "000300" | "000905" | "HSTECH";
+
+export type CoreETFMarketStatsMember = {
+  code: string;
+  name: string;
+  exchange: "SSE" | "SZSE";
+  share: number;
+  share_stat_date: string;
+  turnover: number;
+  trade_date: string;
+  share_source: string;
+  turnover_source: string;
+};
+
+export type CoreETFMarketStatsIndex = {
+  index_code: CoreETFMarketIndexCode;
+  index_name: string;
+  trade_date: string;
+  total_share: number;
+  total_share_yi: number;
+  total_turnover: number;
+  total_turnover_yi: number;
+  etf_count: number;
+  members: CoreETFMarketStatsMember[];
+};
+
+export type CoreETFMarketStatsItem = {
+  date: string;
+  source: string;
+  quality: "fresh";
+  collected_at: string;
+  value: {
+    indices: Record<CoreETFMarketIndexCode, CoreETFMarketStatsIndex>;
+    universe_version: string;
+    calculation_version: string;
+    sources: Record<string, string>;
+  };
+};
+
+export type CoreETFMarketStatsResult = {
+  data_type: "core_etf_market_stats";
+  start_date: string;
+  end_date: string;
+  items: CoreETFMarketStatsItem[];
+  expected_trade_dates: string[];
 };
 
 export type DividendLowVolSources = {
@@ -524,6 +666,46 @@ export const getMarketCoreData = async (params: MarketCoreDataParams) => {
   } satisfies MarketCoreDataResult;
 };
 
+/** 沪深 A 股 TRIN：保留原始输入及未定义值。 */
+export const getTrinData = async (params: {
+  start_date: string;
+  end_date: string;
+}) => {
+  const result = await http.request<TrinDailyResult>(
+    "get",
+    "/api/dashboard/daily",
+    { params: { ...params, data_type: "trin" } }
+  );
+
+  return {
+    start_date: result.start_date,
+    end_date: result.end_date,
+    expected_trade_dates: result.expected_trade_dates,
+    items: result.items.map(({ value, ...item }) => ({ ...item, ...value }))
+  } satisfies TrinDataResult;
+};
+
+/** A 股巴菲特指标：适配日度数据面板的独立审计快照响应。 */
+export const getAShareBuffettIndicatorData = async (
+  params: AShareBuffettIndicatorDataParams
+) => {
+  const result = await http.request<AShareBuffettIndicatorDailyResult>(
+    "get",
+    "/api/dashboard/daily",
+    { params: { ...params, data_type: "a_share_buffett_indicator" } }
+  );
+
+  return {
+    items: result.items.map(item => ({
+      date: item.date,
+      source: item.source,
+      quality: item.quality,
+      collected_at: item.collected_at,
+      ...item.value
+    }))
+  } satisfies AShareBuffettIndicatorDataResult;
+};
+
 /** A 股恐惧贪婪指数：适配日度数据面板的 fear_greed_index 快照响应。 */
 export const getFearGreedData = async (params: FearGreedDataParams) => {
   const result = await http.request<FearGreedDailyResult>(
@@ -549,6 +731,12 @@ export const getCoreETFData = (params: CoreETFDataParams) => {
     params: { ...params, data_type: "core_etf" }
   });
 };
+
+/** 四类核心指数 ETF 的全市场同日份额与成交额。 */
+export const getCoreETFMarketStats = (params: CoreETFDataParams) =>
+  http.request<CoreETFMarketStatsResult>("get", "/api/dashboard/daily", {
+    params: { ...params, data_type: "core_etf_market_stats" }
+  });
 
 /** 红利低波指数点位与 D/P1 股息率 */
 export const getDividendLowVolData = async (

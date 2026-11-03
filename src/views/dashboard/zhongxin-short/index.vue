@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
+  getAShareBuffettIndicatorData,
   getCoreETFData,
   getDividendLowVolData,
   getDividendYieldSpread,
@@ -10,6 +11,7 @@ import {
   getMarketCoreData,
   getMarketIndicesData,
   getZhongxinFutureShortPosition,
+  type AShareBuffettIndicatorDataItem,
   type CoreETFDataItem,
   type DividendLowVolDataItem,
   type FearGreedDataItem,
@@ -18,6 +20,9 @@ import {
   type MarketIndicesDataItem,
   type ZhongxinFutureShortPositionItem
 } from "@/api/dashboard";
+import BuffettIndicatorTrendChart from "./components/BuffettIndicatorTrendChart.vue";
+import CoreETFMarketStatsPanel from "./components/CoreETFMarketStatsPanel.vue";
+import TrinPanel from "./components/TrinPanel.vue";
 import CumulativeTrendChart, {
   type TrendSeriesItem
 } from "./components/CumulativeTrendChart.vue";
@@ -39,6 +44,11 @@ import {
   getLatestFearGreedItem,
   isFearGreedStale
 } from "./fearGreed";
+import {
+  getBuffettSourceText,
+  loadLatestBuffettIndicator,
+  toBuffettTrendPoints
+} from "./buffettIndicator";
 
 defineOptions({
   name: "DashboardZhongxinShort"
@@ -80,6 +90,8 @@ const latestCoreETFItem = ref<CoreETFDataItem>();
 const coreETFTrendLoading = ref(false);
 const coreETFTrendErrorMessage = ref("");
 const coreETFTrendItems = ref<CoreETFDataItem[]>([]);
+const selectedCoreETFShareCodes = ref<string[]>([]);
+const knownCoreETFShareCodes = ref<string[]>([]);
 const marketCoreLoading = ref(false);
 const marketCoreErrorMessage = ref("");
 const latestMarketCoreItem = ref<MarketCoreDataItem>();
@@ -87,6 +99,13 @@ const marketCoreTrendDialogVisible = ref(false);
 const marketCoreTrendLoading = ref(false);
 const marketCoreTrendErrorMessage = ref("");
 const marketCoreTrendItems = ref<MarketCoreDataItem[]>([]);
+const buffettIndicatorLoading = ref(false);
+const buffettIndicatorErrorMessage = ref("");
+const latestBuffettIndicatorItem = ref<AShareBuffettIndicatorDataItem>();
+const buffettIndicatorTrendDialogVisible = ref(false);
+const buffettIndicatorTrendLoading = ref(false);
+const buffettIndicatorTrendErrorMessage = ref("");
+const buffettIndicatorTrendItems = ref<AShareBuffettIndicatorDataItem[]>([]);
 const fearGreedLoading = ref(false);
 const fearGreedErrorMessage = ref("");
 const benchmarkErrorMessage = ref("");
@@ -113,6 +132,10 @@ const trendDateRange = ref<[string, string]>([
 ]);
 const marketCoreTrendDateRange = ref<[string, string]>([
   dayjs().subtract(6, "month").format("YYYY-MM-DD"),
+  dayjs().format("YYYY-MM-DD")
+]);
+const buffettIndicatorTrendDateRange = ref<[string, string]>([
+  dayjs().subtract(365, "day").format("YYYY-MM-DD"),
   dayjs().format("YYYY-MM-DD")
 ]);
 const fearGreedDateRange = ref<[string, string]>([
@@ -203,7 +226,7 @@ const dividendLowVolMetrics = [
 const selectedMarketCoreMetric = ref<MarketCoreMetricConfig>(
   marketCoreMetrics[0]
 );
-const coreETFOrder = ["510300", "510500", "512100"] as const;
+const coreETFOrder = ["510300", "510500", "512100", "159792"] as const;
 
 function getTimestamp(date: string) {
   const timestamp = new Date(date).getTime();
@@ -311,8 +334,25 @@ function getOrderedCoreETFCodes(items: CoreETFDataItem[]) {
   ];
 }
 
-function toCoreETFSeries(field: CoreETFMetricField): CoreETFLineSeriesItem[] {
-  return coreETFCodes.value.map(code => ({
+function syncCoreETFShareSelection(codes: string[]) {
+  const selectedCodeSet = new Set(selectedCoreETFShareCodes.value);
+  const knownCodeSet = new Set(knownCoreETFShareCodes.value);
+
+  selectedCoreETFShareCodes.value = codes.filter(
+    code => selectedCodeSet.has(code) || !knownCodeSet.has(code)
+  );
+  knownCoreETFShareCodes.value = [...codes];
+}
+
+function handleCoreETFShareCheckAllChange(checked: boolean) {
+  selectedCoreETFShareCodes.value = checked ? [...coreETFShareCodes.value] : [];
+}
+
+function toCoreETFSeries(
+  field: CoreETFMetricField,
+  codes = coreETFCodes.value
+): CoreETFLineSeriesItem[] {
+  return codes.map(code => ({
     name: getCoreETFName(code),
     data: sortedCoreETFTrendItems.value.map(item =>
       getFiniteValue(item.value?.[code]?.[field])
@@ -334,6 +374,9 @@ function toChartData(
 
 const hasData = computed(() => Boolean(latestItem.value));
 const hasMarketCoreData = computed(() => Boolean(latestMarketCoreItem.value));
+const hasBuffettIndicatorData = computed(() =>
+  Boolean(latestBuffettIndicatorItem.value)
+);
 const latestFearGreedItem = computed(() =>
   getLatestFearGreedItem(fearGreedItems.value)
 );
@@ -426,6 +469,9 @@ const sortedMarketCoreTrendItems = computed(() =>
     .filter(item => item && item.date)
     .sort((prev, next) => getTimestamp(prev.date) - getTimestamp(next.date))
 );
+const buffettIndicatorTrendPoints = computed(() =>
+  toBuffettTrendPoints(buffettIndicatorTrendItems.value)
+);
 
 const sortedDividendLowVolTrendItems = computed(() =>
   [...dividendLowVolTrendItems.value]
@@ -475,6 +521,9 @@ const marketCoreTrendValues = computed(() =>
 );
 const hasMarketCoreTrendData = computed(
   () => sortedMarketCoreTrendItems.value.length > 0
+);
+const hasBuffettIndicatorTrendData = computed(
+  () => buffettIndicatorTrendPoints.value.length > 0
 );
 const dividendLowVolTrendSeries = computed<DividendLowVolTrendSeriesItem[]>(
   () => [
@@ -534,6 +583,15 @@ const coreETFCodes = computed(() =>
     ) as CoreETFDataItem[]
   )
 );
+const coreETFShareCodes = computed(() =>
+  getOrderedCoreETFCodes(sortedCoreETFTrendItems.value)
+);
+const coreETFShareOptions = computed(() =>
+  coreETFShareCodes.value.map(code => ({
+    code,
+    name: getCoreETFName(code)
+  }))
+);
 const coreETFSummaryItems = computed<CoreETFSummaryItem[]>(() =>
   coreETFCodes.value.map(code => {
     const etf = latestCoreETFItem.value?.value?.[code];
@@ -546,8 +604,28 @@ const coreETFSummaryItems = computed<CoreETFSummaryItem[]>(() =>
     };
   })
 );
-const coreETFShareSeries = computed(() => toCoreETFSeries("share_yi"));
+const coreETFShareSeries = computed(() => {
+  const selectedCodeSet = new Set(selectedCoreETFShareCodes.value);
+  const selectedCodes = coreETFShareCodes.value.filter(code =>
+    selectedCodeSet.has(code)
+  );
+
+  return toCoreETFSeries("share_yi", selectedCodes);
+});
+const isAllCoreETFShareSelected = computed(
+  () =>
+    coreETFShareCodes.value.length > 0 &&
+    selectedCoreETFShareCodes.value.length === coreETFShareCodes.value.length
+);
+const isCoreETFShareSelectionIndeterminate = computed(
+  () =>
+    selectedCoreETFShareCodes.value.length > 0 &&
+    selectedCoreETFShareCodes.value.length < coreETFShareCodes.value.length
+);
 const coreETFUnitNavSeries = computed(() => toCoreETFSeries("unit_nav"));
+const hasSelectedCoreETFShareSeries = computed(
+  () => coreETFShareSeries.value.length > 0
+);
 const hasCoreETFTrendData = computed(
   () =>
     sortedCoreETFTrendItems.value.length > 0 && coreETFCodes.value.length > 0
@@ -592,6 +670,24 @@ async function loadMarketCoreData() {
   } finally {
     marketCoreLoading.value = false;
   }
+}
+
+async function loadBuffettIndicatorData() {
+  buffettIndicatorLoading.value = true;
+  buffettIndicatorErrorMessage.value = "";
+
+  const end_date = dayjs().format("YYYY-MM-DD");
+  const start_date = dayjs(end_date).subtract(365, "day").format("YYYY-MM-DD");
+  const result = await loadLatestBuffettIndicator(async () => {
+    const { items } = await getAShareBuffettIndicatorData({
+      start_date,
+      end_date
+    });
+    return items ?? [];
+  });
+  latestBuffettIndicatorItem.value = result.item;
+  buffettIndicatorErrorMessage.value = result.errorMessage;
+  buffettIndicatorLoading.value = false;
 }
 
 async function loadFearGreedData() {
@@ -743,6 +839,26 @@ async function loadMarketCoreTrendData() {
   }
 }
 
+async function loadBuffettIndicatorTrendData() {
+  const [start_date, end_date] = buffettIndicatorTrendDateRange.value;
+  buffettIndicatorTrendLoading.value = true;
+  buffettIndicatorTrendErrorMessage.value = "";
+
+  try {
+    const { items } = await getAShareBuffettIndicatorData({
+      start_date,
+      end_date
+    });
+    buffettIndicatorTrendItems.value = items ?? [];
+  } catch {
+    buffettIndicatorTrendItems.value = [];
+    buffettIndicatorTrendErrorMessage.value =
+      "A 股巴菲特指标趋势加载失败，请稍后重试";
+  } finally {
+    buffettIndicatorTrendLoading.value = false;
+  }
+}
+
 async function loadDividendLowVolTrendData() {
   const [start_date, end_date] = dividendLowVolTrendDateRange.value;
 
@@ -775,8 +891,10 @@ async function loadCoreETFTrendData() {
       end_date
     });
     coreETFTrendItems.value = items ?? [];
+    syncCoreETFShareSelection(getOrderedCoreETFCodes(coreETFTrendItems.value));
   } catch {
     coreETFTrendItems.value = [];
+    syncCoreETFShareSelection([]);
     coreETFTrendErrorMessage.value = "核心 ETF 趋势加载失败，请稍后重试";
   } finally {
     coreETFTrendLoading.value = false;
@@ -790,6 +908,13 @@ function openTrendDialog() {
 
 function getMarketCoreTrendEndDate() {
   const latestDate = latestMarketCoreItem.value?.date;
+  return latestDate && getTimestamp(latestDate)
+    ? latestDate
+    : dayjs().format("YYYY-MM-DD");
+}
+
+function getBuffettIndicatorTrendEndDate() {
+  const latestDate = latestBuffettIndicatorItem.value?.date;
   return latestDate && getTimestamp(latestDate)
     ? latestDate
     : dayjs().format("YYYY-MM-DD");
@@ -830,6 +955,16 @@ function openMarketCoreTrendDialog(metric: MarketCoreMetricConfig) {
   loadMarketCoreTrendData();
 }
 
+function openBuffettIndicatorTrendDialog() {
+  const endDate = getBuffettIndicatorTrendEndDate();
+  buffettIndicatorTrendDateRange.value = [
+    dayjs(endDate).subtract(365, "day").format("YYYY-MM-DD"),
+    endDate
+  ];
+  buffettIndicatorTrendDialogVisible.value = true;
+  loadBuffettIndicatorTrendData();
+}
+
 function openDividendLowVolTrendDialog() {
   const endDate = getDividendLowVolTrendEndDate();
 
@@ -843,6 +978,7 @@ function openDividendLowVolTrendDialog() {
 
 onMounted(() => {
   loadMarketCoreData();
+  loadBuffettIndicatorData();
   loadFearGreedData();
   loadDividendLowVolData();
   loadDividendYieldSpreadData();
@@ -883,36 +1019,153 @@ onMounted(() => {
         :closable="false"
       />
 
-      <el-skeleton v-if="marketCoreLoading" :rows="3" animated />
+      <el-row :gutter="16">
+        <el-col v-if="marketCoreLoading" :xs="24" :lg="18" class="mb-4">
+          <el-skeleton :rows="3" animated />
+        </el-col>
 
-      <el-empty v-else-if="!hasMarketCoreData" description="暂无大盘核心数据" />
-
-      <el-row v-else :gutter="16">
-        <el-col
-          v-for="metric in marketCoreMetricCards"
-          :key="metric.field"
-          :xs="24"
-          :md="8"
-          class="mb-4"
-        >
-          <div
-            class="market-core-card cursor-pointer rounded-lg border border-(--el-border-color-light) p-4 transition-all hover:border-(--el-color-primary)"
-            @click="openMarketCoreTrendDialog(metric)"
+        <template v-else-if="hasMarketCoreData">
+          <el-col
+            v-for="metric in marketCoreMetricCards"
+            :key="metric.field"
+            :xs="24"
+            :md="12"
+            :lg="6"
+            class="mb-4"
           >
-            <div class="flex-bc">
-              <span class="text-sm text-text_color_regular">
-                {{ metric.label }}
-              </span>
-              <span
-                class="inline-block size-2.5 rounded-full"
-                :style="{ backgroundColor: metric.color }"
-              />
+            <div
+              class="market-core-card cursor-pointer rounded-lg border border-(--el-border-color-light) p-4 transition-all hover:border-(--el-color-primary)"
+              role="button"
+              tabindex="0"
+              @click="openMarketCoreTrendDialog(metric)"
+              @keydown.enter="openMarketCoreTrendDialog(metric)"
+            >
+              <div class="flex-bc">
+                <span class="text-sm text-text_color_regular">
+                  {{ metric.label }}
+                </span>
+                <span
+                  class="inline-block size-2.5 rounded-full"
+                  :style="{ backgroundColor: metric.color }"
+                />
+              </div>
+              <div class="mt-3 flex items-baseline gap-2">
+                <span class="text-2xl font-semibold">{{ metric.value }}</span>
+                <span class="text-sm text-text_color_regular">
+                  {{ metric.unit }}
+                </span>
+              </div>
             </div>
-            <div class="mt-3 flex items-baseline gap-2">
-              <span class="text-2xl font-semibold">{{ metric.value }}</span>
+          </el-col>
+        </template>
+
+        <el-col v-else :xs="24" :lg="18" class="mb-4">
+          <el-empty description="暂无大盘核心数据" />
+        </el-col>
+
+        <el-col :xs="24" :md="12" :lg="6" class="mb-4">
+          <div
+            class="market-core-card h-full rounded-lg border border-(--el-border-color-light) p-4"
+          >
+            <div class="flex-bc gap-3">
               <span class="text-sm text-text_color_regular">
-                {{ metric.unit }}
+                A 股巴菲特指标
               </span>
+              <el-button
+                text
+                type="primary"
+                :loading="buffettIndicatorLoading"
+                @click="loadBuffettIndicatorData"
+              >
+                刷新
+              </el-button>
+            </div>
+
+            <el-skeleton v-if="buffettIndicatorLoading" :rows="4" animated />
+
+            <template v-else-if="buffettIndicatorErrorMessage">
+              <el-alert
+                class="mt-3"
+                :title="buffettIndicatorErrorMessage"
+                type="error"
+                show-icon
+                :closable="false"
+              />
+              <el-button
+                class="mt-3"
+                type="primary"
+                plain
+                @click="loadBuffettIndicatorData"
+              >
+                重试
+              </el-button>
+            </template>
+
+            <el-empty
+              v-else-if="!hasBuffettIndicatorData"
+              description="暂无 A 股巴菲特指标数据"
+            />
+
+            <div
+              v-else
+              class="cursor-pointer"
+              role="button"
+              tabindex="0"
+              @click="openBuffettIndicatorTrendDialog"
+              @keydown.enter="openBuffettIndicatorTrendDialog"
+            >
+              <div class="mt-3 flex items-baseline gap-2">
+                <span class="text-2xl font-semibold">
+                  {{
+                    formatMetricValue(
+                      latestBuffettIndicatorItem?.buffett_indicator_percent,
+                      4
+                    )
+                  }}
+                </span>
+                <span class="text-sm text-text_color_regular">%</span>
+              </div>
+              <div
+                class="buffett-details mt-3 grid gap-1 text-xs text-text_color_regular"
+              >
+                <span>
+                  沪深北总市值 / TTM 名义 GDP：
+                  {{
+                    formatMetricValue(
+                      latestBuffettIndicatorItem?.total_market_cap_yi,
+                      2
+                    )
+                  }}
+                  亿元 /
+                  {{
+                    formatMetricValue(latestBuffettIndicatorItem?.gdp_ttm_yi, 2)
+                  }}
+                  亿元
+                </span>
+                <span
+                  >市场日期：{{ latestBuffettIndicatorItem?.market_date }}</span
+                >
+                <span
+                  >GDP 期次：{{ latestBuffettIndicatorItem?.gdp_period }}</span
+                >
+                <span>
+                  GDP 发布日：{{ latestBuffettIndicatorItem?.gdp_published_at }}
+                </span>
+                <span>
+                  市值来源：{{
+                    getBuffettSourceText(
+                      latestBuffettIndicatorItem?.sources?.market_cap
+                    )
+                  }}
+                </span>
+                <span>
+                  GDP 来源：{{
+                    getBuffettSourceText(
+                      latestBuffettIndicatorItem?.sources?.gdp
+                    )
+                  }}
+                </span>
+              </div>
             </div>
           </div>
         </el-col>
@@ -1301,7 +1554,33 @@ onMounted(() => {
           <el-col :xs="24" :lg="12" class="mb-4">
             <div class="rounded-lg border border-(--el-border-color-light) p-4">
               <div class="mb-3 font-medium">基金份额趋势</div>
+              <div class="mb-3 flex flex-wrap items-start gap-x-4 gap-y-2">
+                <el-checkbox
+                  :model-value="isAllCoreETFShareSelected"
+                  :indeterminate="isCoreETFShareSelectionIndeterminate"
+                  @change="handleCoreETFShareCheckAllChange"
+                >
+                  全选
+                </el-checkbox>
+                <el-checkbox-group
+                  v-model="selectedCoreETFShareCodes"
+                  class="flex flex-wrap gap-x-4"
+                >
+                  <el-checkbox
+                    v-for="option in coreETFShareOptions"
+                    :key="option.code"
+                    :value="option.code"
+                  >
+                    {{ option.name }}（{{ option.code }}）
+                  </el-checkbox>
+                </el-checkbox-group>
+              </div>
+              <el-empty
+                v-if="!hasSelectedCoreETFShareSeries"
+                description="请选择至少一只 ETF"
+              />
               <CoreETFLineChart
+                v-else
                 :dates="coreETFTrendDates"
                 :series="coreETFShareSeries"
                 unit="亿份"
@@ -1320,6 +1599,10 @@ onMounted(() => {
         </el-row>
       </template>
     </el-card>
+
+    <CoreETFMarketStatsPanel />
+
+    <TrinPanel />
 
     <el-card shadow="never" class="mb-4">
       <div class="flex-bc flex-wrap gap-3">
@@ -1457,6 +1740,49 @@ onMounted(() => {
     </el-dialog>
 
     <el-dialog
+      v-model="buffettIndicatorTrendDialogVisible"
+      title="A 股巴菲特指标趋势"
+      width="80%"
+      top="6vh"
+    >
+      <div class="mb-4 flex-bc flex-wrap gap-3">
+        <span class="text-sm text-text_color_regular">
+          仅展示已落库的市场日快照；GDP
+          期次和发布日期以每个观测点的来源信息为准。
+        </span>
+        <el-date-picker
+          v-model="buffettIndicatorTrendDateRange"
+          type="daterange"
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          value-format="YYYY-MM-DD"
+          :clearable="false"
+          @change="loadBuffettIndicatorTrendData"
+        />
+      </div>
+
+      <el-alert
+        v-if="buffettIndicatorTrendErrorMessage"
+        class="mb-4"
+        :title="buffettIndicatorTrendErrorMessage"
+        type="error"
+        show-icon
+        :closable="false"
+      />
+
+      <el-skeleton v-if="buffettIndicatorTrendLoading" :rows="8" animated />
+      <el-empty
+        v-else-if="!hasBuffettIndicatorTrendData"
+        description="暂无 A 股巴菲特指标趋势数据"
+      />
+      <BuffettIndicatorTrendChart
+        v-else
+        :points="buffettIndicatorTrendPoints"
+      />
+    </el-dialog>
+
+    <el-dialog
       v-model="dividendLowVolTrendDialogVisible"
       title="红利低波指数趋势"
       width="80%"
@@ -1509,5 +1835,9 @@ onMounted(() => {
 .market-core-card:hover {
   box-shadow: var(--el-box-shadow-light);
   transform: translateY(-2px);
+}
+
+.buffett-details {
+  overflow-wrap: anywhere;
 }
 </style>
