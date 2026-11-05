@@ -43,5 +43,20 @@ export function getShanghaiDate(now = new Date()) {
 
 export function isTrinUpdateRangeAllowed(range: string[], now = new Date()) {
   const today = getShanghaiDate(now);
-  return range.length === 2 && range.every(date => date === today);
+  if (
+    range.length !== 2 ||
+    range.some(
+      date =>
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(Date.parse(date)) ||
+        new Date(date).toISOString().slice(0, 10) !== date
+    )
+  ) {
+    return false;
+  }
+  return (
+    range[0] <= range[1] &&
+    range[1] <= today &&
+    Date.parse(range[1]) - Date.parse(range[0]) <= 365 * 86400000
+  );
 }

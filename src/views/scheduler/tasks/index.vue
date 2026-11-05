@@ -57,7 +57,9 @@ const submitRules: FormRules<SubmitForm> = {
         const [startDate, endDate] = value;
         if (submitForm.data_type === "trin") {
           if (!isTrinUpdateRangeAllowed(value)) {
-            callback(new Error("TRIN 仅支持上海时区当日收盘后更新"));
+            callback(
+              new Error("请选择不晚于上海时区今天、最多 366 天的日期区间")
+            );
             return;
           }
           callback();
@@ -128,7 +130,7 @@ function disabledFutureDate(date: Date) {
 }
 
 function handleSubmitDataTypeChange() {
-  if (submitForm.data_type === "trin") {
+  if (submitForm.data_type === "trin" && !submitForm.targetDateRange.length) {
     const today = getShanghaiDate();
     submitForm.targetDateRange = [today, today];
   }
@@ -420,14 +422,13 @@ async function handleRepairMissingDates() {
             value-format="YYYY-MM-DD"
             unlink-panels
             :disabled-date="disabledFutureDate"
-            :disabled="submitForm.data_type === 'trin'"
             class="w-full!"
           />
         </el-form-item>
         <el-alert
           :title="
             submitForm.data_type === 'trin'
-              ? 'TRIN 仅支持上海时区当日收盘后更新，不支持历史补采或跨日范围。'
+              ? 'TRIN 支持历史日期区间补采；当日请在收盘后更新，休市日自动跳过。'
               : '提交后任务将异步执行，可在记录列表中查看进度。'
           "
           type="info"

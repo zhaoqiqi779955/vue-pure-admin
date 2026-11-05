@@ -92,7 +92,7 @@ test("uses exchange trading dates without inventing weekend gaps", () => {
   assert.deepEqual(view.series[0].data, [0.666667, null, 0.666667]);
 });
 
-test("manual updates require Shanghai today, including its midnight boundary", () => {
+test("manual updates allow historical ranges within 366 days and Shanghai today", () => {
   const before = new Date("2026-10-27T15:59:59Z");
   const after = new Date("2026-10-27T16:00:00Z");
   assert.equal(getShanghaiDate(before), "2026-10-27");
@@ -104,14 +104,23 @@ test("manual updates require Shanghai today, including its midnight boundary", (
   for (const range of [
     [],
     ["2026-10-28"],
-    ["2026-10-27", "2026-10-27"],
-    ["2026-10-27", "2026-10-28"],
+    ["2026-10-28", "2026-10-27"],
+    ["2026-02-30", "2026-10-28"],
+    ["2025-10-27", "2026-10-28"],
     ["2026-10-28", "2026-10-29"]
   ]) {
     assert.equal(isTrinUpdateRangeAllowed(range, after), false);
   }
   assert.equal(
     isTrinUpdateRangeAllowed(["2026-10-27", "2026-10-27"], after),
-    false
+    true
+  );
+  assert.equal(
+    isTrinUpdateRangeAllowed(["2026-09-28", "2026-10-28"], after),
+    true
+  );
+  assert.equal(
+    isTrinUpdateRangeAllowed(["2025-10-28", "2026-10-28"], after),
+    true
   );
 });

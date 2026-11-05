@@ -23,6 +23,7 @@ import {
 import BuffettIndicatorTrendChart from "./components/BuffettIndicatorTrendChart.vue";
 import CoreETFMarketStatsPanel from "./components/CoreETFMarketStatsPanel.vue";
 import TrinPanel from "./components/TrinPanel.vue";
+import Hs300SpreadPanel from "./components/Hs300SpreadPanel.vue";
 import CumulativeTrendChart, {
   type TrendSeriesItem
 } from "./components/CumulativeTrendChart.vue";
@@ -989,6 +990,7 @@ onMounted(() => {
 
 <template>
   <div class="zhongxin-short-page">
+    <Hs300SpreadPanel />
     <el-card shadow="never" class="mb-4">
       <div class="mb-4 flex-bc flex-wrap gap-3">
         <div>
@@ -1381,7 +1383,7 @@ onMounted(() => {
       </el-row>
 
       <el-divider content-position="left">
-        股债利差（红利低波股息率 - 中债 10Y）
+        红利低波股息利差（股息率 - 中债 10Y）
       </el-divider>
 
       <el-alert

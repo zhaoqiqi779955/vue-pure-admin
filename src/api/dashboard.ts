@@ -519,6 +519,72 @@ export type DividendYieldSpreadResult = {
   series: DividendYieldSpreadSeries;
 };
 
+export type Hs300ValuationValue = {
+  index_code: "000300";
+  index_name: string;
+  index_level: string;
+  index_level_date: string;
+  pe_ttm: string;
+  pe_ttm_date: string;
+  pe_ttm_basis: "csindex_index_perf_official_ttm";
+  source_field: "peg";
+  source_url: string;
+  methodology_version: string;
+};
+
+export type Hs300SpreadObservation = Omit<
+  MacroMarketObservation,
+  "metadata"
+> & {
+  metadata: Record<string, unknown>;
+};
+
+export type Hs300SpreadPercentile = {
+  window_start: string | null;
+  window_end: string | null;
+  sample_start: string | null;
+  sample_end: string | null;
+  sample_count: number;
+  expected_count: number;
+  coverage_percent: string | null;
+  status: "available" | "insufficient_history" | "no_data";
+  rank_percent: string | null;
+};
+
+export type Hs300SpreadResult = {
+  start_date: string;
+  end_date: string;
+  expected_trade_dates: string[];
+  series: Omit<DividendYieldSpreadSeries, "observations"> & {
+    observations: Hs300SpreadObservation[];
+  };
+  summary: {
+    as_of: string | null;
+    latest: Hs300SpreadObservation | null;
+    percentiles: Record<"y5" | "y10", Hs300SpreadPercentile>;
+  };
+};
+
+export const getHs300Valuation = (params: DividendYieldSpreadParams) =>
+  http.request<{
+    items: Array<{
+      date: string;
+      source: string;
+      quality: string;
+      collected_at: string;
+      value: Hs300ValuationValue;
+    }>;
+  }>("get", "/api/dashboard/daily", {
+    params: { ...params, data_type: "hs300_valuation" }
+  });
+
+export const getHs300Spread = (params: DividendYieldSpreadParams) =>
+  http.request<Hs300SpreadResult>(
+    "get",
+    "/api/dashboard/daily/hs300-equity-bond-spread",
+    { params }
+  );
+
 export type MonthlyUpdateRun = {
   id: number;
   job_name: string;
