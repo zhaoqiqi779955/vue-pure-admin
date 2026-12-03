@@ -23,6 +23,15 @@ export function buildHs300View(result?: Hs300SpreadResult) {
     index: dates.map(date =>
       finiteChartValue(rows.get(date)?.components.index_level)
     ),
+    mean: dates.map(date =>
+      finiteChartValue(rows.get(date)?.rolling_band?.mean)
+    ),
+    upper: dates.map(date =>
+      finiteChartValue(rows.get(date)?.rolling_band?.upper)
+    ),
+    lower: dates.map(date =>
+      finiteChartValue(rows.get(date)?.rolling_band?.lower)
+    ),
     latest: result?.summary.latest ?? null
   };
 }

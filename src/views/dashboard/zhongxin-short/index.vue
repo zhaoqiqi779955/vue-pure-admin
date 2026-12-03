@@ -5,24 +5,19 @@ import { useI18n } from "vue-i18n";
 import {
   getAShareBuffettIndicatorData,
   getCoreETFData,
-  getDividendLowVolData,
-  getDividendYieldSpread,
   getFearGreedData,
   getMarketCoreData,
   getMarketIndicesData,
   getZhongxinFutureShortPosition,
   type AShareBuffettIndicatorDataItem,
   type CoreETFDataItem,
-  type DividendLowVolDataItem,
   type FearGreedDataItem,
-  type MacroMarketObservation,
   type MarketCoreDataItem,
   type MarketIndicesDataItem,
   type ZhongxinFutureShortPositionItem
 } from "@/api/dashboard";
 import BuffettIndicatorTrendChart from "./components/BuffettIndicatorTrendChart.vue";
 import CoreETFMarketStatsPanel from "./components/CoreETFMarketStatsPanel.vue";
-import TrinPanel from "./components/TrinPanel.vue";
 import Hs300SpreadPanel from "./components/Hs300SpreadPanel.vue";
 import CumulativeTrendChart, {
   type TrendSeriesItem
@@ -30,9 +25,6 @@ import CumulativeTrendChart, {
 import CoreETFLineChart, {
   type CoreETFLineSeriesItem
 } from "./components/CoreETFLineChart.vue";
-import DividendLowVolTrendChart, {
-  type DividendLowVolTrendSeriesItem
-} from "./components/DividendLowVolTrendChart.vue";
 import FearGreedGauge from "./components/FearGreedGauge.vue";
 import FearGreedTrendChart from "./components/FearGreedTrendChart.vue";
 import MarketCoreTrendChart from "./components/MarketCoreTrendChart.vue";
@@ -75,13 +67,6 @@ type CoreETFSummaryItem = {
   shareYi: string;
   unitNav: string;
 };
-type DividendLowVolMetricConfig = {
-  field: "index_level" | "dividend_yield_percent";
-  label: string;
-  unit: string;
-  color: string;
-};
-
 const loading = ref(false);
 const errorMessage = ref("");
 const latestItem = ref<ZhongxinFutureShortPositionItem>();
@@ -113,16 +98,6 @@ const benchmarkErrorMessage = ref("");
 const fearGreedItems = ref<FearGreedDataItem[]>([]);
 const marketIndicesItems = ref<MarketIndicesDataItem[]>([]);
 const fearGreedRangeMode = ref<"year" | "all" | "custom">("year");
-const dividendLowVolLoading = ref(false);
-const dividendLowVolErrorMessage = ref("");
-const latestDividendLowVolItem = ref<DividendLowVolDataItem>();
-const dividendLowVolTrendDialogVisible = ref(false);
-const dividendLowVolTrendLoading = ref(false);
-const dividendLowVolTrendErrorMessage = ref("");
-const dividendLowVolTrendItems = ref<DividendLowVolDataItem[]>([]);
-const dividendYieldSpreadLoading = ref(false);
-const dividendYieldSpreadErrorMessage = ref("");
-const dividendYieldSpreadObservations = ref<MacroMarketObservation[]>([]);
 const trendDialogVisible = ref(false);
 const trendLoading = ref(false);
 const trendErrorMessage = ref("");
@@ -143,19 +118,10 @@ const fearGreedDateRange = ref<[string, string]>([
   dayjs().subtract(365, "day").format("YYYY-MM-DD"),
   dayjs().format("YYYY-MM-DD")
 ]);
-const dividendLowVolTrendDateRange = ref<[string, string]>([
-  dayjs().subtract(365, "day").format("YYYY-MM-DD"),
-  dayjs().format("YYYY-MM-DD")
-]);
 const coreETFTrendDateRange = ref<[string, string]>([
   dayjs().subtract(365, "day").format("YYYY-MM-DD"),
   dayjs().format("YYYY-MM-DD")
 ]);
-const dividendYieldSpreadDateRange = ref<[string, string]>([
-  dayjs().subtract(365, "day").format("YYYY-MM-DD"),
-  dayjs().format("YYYY-MM-DD")
-]);
-
 const cumulativeFields = [
   "IH_net_short",
   "IF_net_short",
@@ -209,21 +175,6 @@ const marketCoreMetrics = [
   }
 ] as const satisfies ReadonlyArray<MarketCoreMetricConfig>;
 
-const dividendLowVolMetrics = [
-  {
-    field: "index_level",
-    label: "指数点位",
-    unit: "点",
-    color: "#c45656"
-  },
-  {
-    field: "dividend_yield_percent",
-    label: "D/P1 股息率",
-    unit: "%",
-    color: "#e6a23c"
-  }
-] as const satisfies ReadonlyArray<DividendLowVolMetricConfig>;
-
 const selectedMarketCoreMetric = ref<MarketCoreMetricConfig>(
   marketCoreMetrics[0]
 );
@@ -241,12 +192,6 @@ function getLatestItem(items: ZhongxinFutureShortPositionItem[]) {
 }
 
 function getLatestMarketCoreItem(items: MarketCoreDataItem[]) {
-  return [...items]
-    .filter(item => item && item.date)
-    .sort((prev, next) => getTimestamp(next.date) - getTimestamp(prev.date))[0];
-}
-
-function getLatestDividendLowVolItem(items: DividendLowVolDataItem[]) {
   return [...items]
     .filter(item => item && item.date)
     .sort((prev, next) => getTimestamp(next.date) - getTimestamp(prev.date))[0];
@@ -409,9 +354,6 @@ const fearGreedChartTexts = computed(() => ({
   benchmarkSource: t("fearGreed.chart.benchmarkSource"),
   unavailable: t("fearGreed.states.unavailable")
 }));
-const hasDividendLowVolData = computed(() =>
-  Boolean(latestDividendLowVolItem.value)
-);
 const hasCoreETFData = computed(
   () => Object.keys(latestCoreETFItem.value?.value ?? {}).length > 0
 );
@@ -443,16 +385,6 @@ function getFearGreedSource(item: FearGreedDataItem | undefined) {
   return item.source_url || item.source_file || item.source;
 }
 
-const dividendLowVolMetricCards = computed(() =>
-  dividendLowVolMetrics.map(metric => ({
-    ...metric,
-    value: formatMetricValue(
-      latestDividendLowVolItem.value?.[metric.field],
-      metric.field === "index_level" ? 2 : 2
-    )
-  }))
-);
-
 const cumulativeChartData = computed(() =>
   toChartData(latestItem.value, cumulativeFields)
 );
@@ -474,12 +406,6 @@ const buffettIndicatorTrendPoints = computed(() =>
   toBuffettTrendPoints(buffettIndicatorTrendItems.value)
 );
 
-const sortedDividendLowVolTrendItems = computed(() =>
-  [...dividendLowVolTrendItems.value]
-    .filter(item => item && item.date)
-    .sort((prev, next) => getTimestamp(prev.date) - getTimestamp(next.date))
-);
-
 const sortedCoreETFTrendItems = computed(() =>
   [...coreETFTrendItems.value]
     .filter(item => item && item.date)
@@ -492,10 +418,6 @@ const trendDates = computed(() =>
 
 const marketCoreTrendDates = computed(() =>
   sortedMarketCoreTrendItems.value.map(item => item.date)
-);
-
-const dividendLowVolTrendDates = computed(() =>
-  sortedDividendLowVolTrendItems.value.map(item => item.date)
 );
 
 const coreETFTrendDates = computed(() =>
@@ -526,57 +448,6 @@ const hasMarketCoreTrendData = computed(
 const hasBuffettIndicatorTrendData = computed(
   () => buffettIndicatorTrendPoints.value.length > 0
 );
-const dividendLowVolTrendSeries = computed<DividendLowVolTrendSeriesItem[]>(
-  () => [
-    {
-      name: "指数点位",
-      unit: "点",
-      yAxisIndex: 0,
-      data: sortedDividendLowVolTrendItems.value.map(item =>
-        getFiniteValue(item.index_level)
-      )
-    },
-    {
-      name: "D/P1 股息率",
-      unit: "%",
-      yAxisIndex: 1,
-      data: sortedDividendLowVolTrendItems.value.map(item =>
-        getFiniteValue(item.dividend_yield_percent)
-      )
-    }
-  ]
-);
-const hasDividendLowVolTrendData = computed(
-  () => sortedDividendLowVolTrendItems.value.length > 0
-);
-const sortedDividendYieldSpreadObservations = computed(() =>
-  [...dividendYieldSpreadObservations.value]
-    .filter(item => item && item.date)
-    .sort((prev, next) => getTimestamp(prev.date) - getTimestamp(next.date))
-);
-const latestDividendYieldSpreadObservation = computed(
-  () =>
-    sortedDividendYieldSpreadObservations.value[
-      sortedDividendYieldSpreadObservations.value.length - 1
-    ]
-);
-const hasDividendYieldSpreadData = computed(() =>
-  Boolean(latestDividendYieldSpreadObservation.value)
-);
-const dividendYieldSpreadLatestValue = computed(() =>
-  formatMetricValue(latestDividendYieldSpreadObservation.value?.value, 4)
-);
-const dividendYieldSpreadDates = computed(() =>
-  sortedDividendYieldSpreadObservations.value.map(item => item.date)
-);
-const dividendYieldSpreadSeries = computed<CoreETFLineSeriesItem[]>(() => [
-  {
-    name: "股息率-中债10Y 利差",
-    data: sortedDividendYieldSpreadObservations.value.map(item =>
-      getFiniteValue(item.value)
-    )
-  }
-]);
 const coreETFCodes = computed(() =>
   getOrderedCoreETFCodes(
     [latestCoreETFItem.value, ...sortedCoreETFTrendItems.value].filter(
@@ -738,46 +609,6 @@ function onFearGreedDateRangeChange() {
   loadFearGreedData();
 }
 
-async function loadDividendLowVolData() {
-  dividendLowVolLoading.value = true;
-  dividendLowVolErrorMessage.value = "";
-
-  try {
-    const end_date = dayjs().format("YYYY-MM-DD");
-    const start_date = dayjs(end_date)
-      .subtract(365, "day")
-      .format("YYYY-MM-DD");
-    const { items } = await getDividendLowVolData({ start_date, end_date });
-    latestDividendLowVolItem.value = getLatestDividendLowVolItem(items ?? []);
-  } catch {
-    latestDividendLowVolItem.value = undefined;
-    dividendLowVolErrorMessage.value = "红利低波数据加载失败，请稍后重试";
-  } finally {
-    dividendLowVolLoading.value = false;
-  }
-}
-
-async function loadDividendYieldSpreadData() {
-  dividendYieldSpreadLoading.value = true;
-  dividendYieldSpreadErrorMessage.value = "";
-
-  try {
-    const [start_date, end_date] = dividendYieldSpreadDateRange.value;
-    const { series } = await getDividendYieldSpread({ start_date, end_date });
-    dividendYieldSpreadObservations.value = series?.observations ?? [];
-  } catch {
-    dividendYieldSpreadObservations.value = [];
-    dividendYieldSpreadErrorMessage.value = "股债利差数据加载失败，请稍后重试";
-  } finally {
-    dividendYieldSpreadLoading.value = false;
-  }
-}
-
-function refreshDividendLowVolSection() {
-  loadDividendLowVolData();
-  loadDividendYieldSpreadData();
-}
-
 async function loadCoreETFData() {
   coreETFLoading.value = true;
   coreETFErrorMessage.value = "";
@@ -860,26 +691,6 @@ async function loadBuffettIndicatorTrendData() {
   }
 }
 
-async function loadDividendLowVolTrendData() {
-  const [start_date, end_date] = dividendLowVolTrendDateRange.value;
-
-  dividendLowVolTrendLoading.value = true;
-  dividendLowVolTrendErrorMessage.value = "";
-
-  try {
-    const { items } = await getDividendLowVolData({
-      start_date,
-      end_date
-    });
-    dividendLowVolTrendItems.value = items ?? [];
-  } catch {
-    dividendLowVolTrendItems.value = [];
-    dividendLowVolTrendErrorMessage.value = "红利低波趋势加载失败，请稍后重试";
-  } finally {
-    dividendLowVolTrendLoading.value = false;
-  }
-}
-
 async function loadCoreETFTrendData() {
   const [start_date, end_date] = coreETFTrendDateRange.value;
 
@@ -916,13 +727,6 @@ function getMarketCoreTrendEndDate() {
 
 function getBuffettIndicatorTrendEndDate() {
   const latestDate = latestBuffettIndicatorItem.value?.date;
-  return latestDate && getTimestamp(latestDate)
-    ? latestDate
-    : dayjs().format("YYYY-MM-DD");
-}
-
-function getDividendLowVolTrendEndDate() {
-  const latestDate = latestDividendLowVolItem.value?.date;
   return latestDate && getTimestamp(latestDate)
     ? latestDate
     : dayjs().format("YYYY-MM-DD");
@@ -966,23 +770,10 @@ function openBuffettIndicatorTrendDialog() {
   loadBuffettIndicatorTrendData();
 }
 
-function openDividendLowVolTrendDialog() {
-  const endDate = getDividendLowVolTrendEndDate();
-
-  dividendLowVolTrendDateRange.value = [
-    dayjs(endDate).subtract(365, "day").format("YYYY-MM-DD"),
-    endDate
-  ];
-  dividendLowVolTrendDialogVisible.value = true;
-  loadDividendLowVolTrendData();
-}
-
 onMounted(() => {
   loadMarketCoreData();
   loadBuffettIndicatorData();
   loadFearGreedData();
-  loadDividendLowVolData();
-  loadDividendYieldSpreadData();
   loadCoreETFData();
   loadData();
 });
@@ -1311,152 +1102,6 @@ onMounted(() => {
     <el-card shadow="never" class="mb-4">
       <div class="mb-4 flex-bc flex-wrap gap-3">
         <div>
-          <h2 class="text-lg font-medium">红利低波指数</h2>
-          <p class="mt-1 text-sm text-text_color_regular">
-            展示中证红利低波动指数 H30269 点位、D/P1 股息率，及其与中债 10Y
-            的股债利差。
-          </p>
-        </div>
-        <div class="flex items-center gap-3">
-          <span
-            v-if="latestDividendLowVolItem?.date"
-            class="text-sm text-text_color_regular"
-          >
-            数据日期：{{ latestDividendLowVolItem.date }}
-          </span>
-          <el-button
-            :loading="dividendLowVolLoading || dividendYieldSpreadLoading"
-            @click="refreshDividendLowVolSection"
-          >
-            刷新
-          </el-button>
-        </div>
-      </div>
-
-      <el-alert
-        v-if="dividendLowVolErrorMessage"
-        class="mb-4"
-        :title="dividendLowVolErrorMessage"
-        type="error"
-        show-icon
-        :closable="false"
-      />
-
-      <el-skeleton v-if="dividendLowVolLoading" :rows="3" animated />
-
-      <el-empty
-        v-else-if="!hasDividendLowVolData"
-        description="暂无红利低波数据"
-      />
-
-      <el-row v-else :gutter="16">
-        <el-col
-          v-for="metric in dividendLowVolMetricCards"
-          :key="metric.field"
-          :xs="24"
-          :md="12"
-          class="mb-4"
-        >
-          <button
-            type="button"
-            :aria-label="`查看红利低波趋势：${metric.label}`"
-            class="market-core-card w-full cursor-pointer rounded-lg border border-(--el-border-color-light) bg-transparent p-4 text-left transition-all hover:border-(--el-color-danger)"
-            @click="openDividendLowVolTrendDialog"
-          >
-            <div class="flex-bc">
-              <span class="text-sm text-text_color_regular">
-                {{ metric.label }}
-              </span>
-              <span
-                class="inline-block size-2.5 rounded-full"
-                :style="{ backgroundColor: metric.color }"
-              />
-            </div>
-            <div class="mt-3 flex items-baseline gap-2">
-              <span class="text-2xl font-semibold">{{ metric.value }}</span>
-              <span class="text-sm text-text_color_regular">
-                {{ metric.unit }}
-              </span>
-            </div>
-          </button>
-        </el-col>
-      </el-row>
-
-      <el-divider content-position="left">
-        红利低波股息利差（股息率 - 中债 10Y）
-      </el-divider>
-
-      <el-alert
-        v-if="dividendYieldSpreadErrorMessage"
-        class="mb-4"
-        :title="dividendYieldSpreadErrorMessage"
-        type="error"
-        show-icon
-        :closable="false"
-      />
-
-      <el-skeleton v-if="dividendYieldSpreadLoading" :rows="6" animated />
-
-      <el-empty
-        v-else-if="!hasDividendYieldSpreadData"
-        description="暂无股债利差数据"
-      />
-
-      <template v-else>
-        <el-row :gutter="16">
-          <el-col :xs="24" :md="12" class="mb-4">
-            <div class="rounded-lg border border-(--el-border-color-light) p-4">
-              <div class="flex-bc">
-                <span class="text-sm text-text_color_regular">
-                  股息率 - 中债 10Y
-                </span>
-                <span
-                  class="inline-block size-2.5 rounded-full"
-                  :style="{ backgroundColor: '#409eff' }"
-                />
-              </div>
-              <div class="mt-3 flex items-baseline gap-2">
-                <span class="text-2xl font-semibold">
-                  {{ dividendYieldSpreadLatestValue }}
-                </span>
-                <span class="text-sm text-text_color_regular">个百分点</span>
-              </div>
-              <div
-                v-if="latestDividendYieldSpreadObservation?.date"
-                class="mt-2 text-xs text-text_color_regular"
-              >
-                数据日期：{{ latestDividendYieldSpreadObservation.date }}
-              </div>
-            </div>
-          </el-col>
-        </el-row>
-
-        <div class="rounded-lg border border-(--el-border-color-light) p-4">
-          <div class="mb-3 flex-bc flex-wrap gap-3">
-            <div class="font-medium">股债利差趋势</div>
-            <el-date-picker
-              v-model="dividendYieldSpreadDateRange"
-              type="daterange"
-              range-separator="至"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
-              value-format="YYYY-MM-DD"
-              :clearable="false"
-              @change="loadDividendYieldSpreadData"
-            />
-          </div>
-          <CoreETFLineChart
-            :dates="dividendYieldSpreadDates"
-            :series="dividendYieldSpreadSeries"
-            unit="个百分点"
-          />
-        </div>
-      </template>
-    </el-card>
-
-    <el-card shadow="never" class="mb-4">
-      <div class="mb-4 flex-bc flex-wrap gap-3">
-        <div>
           <h2 class="text-lg font-medium">核心 ETF 数据</h2>
         </div>
         <div class="flex items-center gap-3">
@@ -1603,8 +1248,6 @@ onMounted(() => {
     </el-card>
 
     <CoreETFMarketStatsPanel />
-
-    <TrinPanel />
 
     <el-card shadow="never" class="mb-4">
       <div class="flex-bc flex-wrap gap-3">
@@ -1781,49 +1424,6 @@ onMounted(() => {
       <BuffettIndicatorTrendChart
         v-else
         :points="buffettIndicatorTrendPoints"
-      />
-    </el-dialog>
-
-    <el-dialog
-      v-model="dividendLowVolTrendDialogVisible"
-      title="红利低波指数趋势"
-      width="80%"
-      top="6vh"
-    >
-      <div class="mb-4 flex-bc flex-wrap gap-3">
-        <span class="text-sm text-text_color_regular">
-          默认展示最新数据日期往前一年，可手动输入时间范围。
-        </span>
-        <el-date-picker
-          v-model="dividendLowVolTrendDateRange"
-          type="daterange"
-          range-separator="至"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-          value-format="YYYY-MM-DD"
-          :clearable="false"
-          @change="loadDividendLowVolTrendData"
-        />
-      </div>
-
-      <el-alert
-        v-if="dividendLowVolTrendErrorMessage"
-        class="mb-4"
-        :title="dividendLowVolTrendErrorMessage"
-        type="error"
-        show-icon
-        :closable="false"
-      />
-
-      <el-skeleton v-if="dividendLowVolTrendLoading" :rows="8" animated />
-      <el-empty
-        v-else-if="!hasDividendLowVolTrendData"
-        description="暂无红利低波趋势数据"
-      />
-      <DividendLowVolTrendChart
-        v-else
-        :dates="dividendLowVolTrendDates"
-        :series="dividendLowVolTrendSeries"
       />
     </el-dialog>
   </div>

@@ -7,14 +7,18 @@ import {
   latestRequestGate,
   percentileText
 } from "../hs300Spread";
-import { getShanghaiDate } from "../trin";
+import { getShanghaiDate } from "@/utils/date";
 import Hs300SpreadChart from "./Hs300SpreadChart.vue";
 
 const today = getShanghaiDate();
-const dateRange = ref<[string, string]>([
-  dayjs(today).subtract(1, "year").format("YYYY-MM-DD"),
-  today
-]);
+const yearRanges = [1, 5, 10].map(years => ({
+  years,
+  start: dayjs(today).subtract(years, "year").format("YYYY-MM-DD")
+}));
+const dateRange = ref<[string, string]>([yearRanges[0].start, today]);
+const activeStart = computed(() =>
+  dateRange.value?.[1] === today ? dateRange.value[0] : null
+);
 const result = ref<Hs300SpreadResult>();
 const loading = ref(false);
 const error = ref("");
@@ -24,7 +28,6 @@ const metrics = computed(() => {
   const latest = view.value.latest;
   return latest
     ? [
-        { label: "股债利差", value: latest.value, unit: "个百分点" },
         {
           label: "沪深300 PE-TTM",
           value: latest.components.pe_ttm,
@@ -71,11 +74,8 @@ async function loadData() {
     if (gate.accepts(token)) loading.value = false;
   }
 }
-function selectYears(years: number) {
-  dateRange.value = [
-    dayjs(today).subtract(years, "year").format("YYYY-MM-DD"),
-    today
-  ];
+function selectRange(start: string) {
+  dateRange.value = [start, today];
   void loadData();
 }
 onMounted(loadData);
@@ -84,104 +84,151 @@ onBeforeUnmount(() => gate.next());
 
 <template>
   <el-card shadow="never" class="mb-4">
-    <div class="mb-4 flex-bc flex-wrap gap-3">
+    <header class="mb-5 flex flex-wrap items-start justify-between gap-2">
       <div>
-        <h2 class="text-lg font-medium">沪深300股债利差</h2>
+        <h2 class="text-lg font-semibold">沪深300股债利差</h2>
         <p class="mt-1 text-sm text-text_color_regular">
-          100 / PE-TTM − 中债10Y收益率(%)；单位为百分点
+          沪深300盈利收益率（1 / PE-TTM）减去10年期国债收益率
         </p>
       </div>
-      <el-button :loading="loading" @click="loadData">刷新</el-button>
-    </div>
-    <div class="mb-4 flex flex-wrap items-center gap-3">
-      <el-button-group>
-        <el-button
-          v-for="years in [1, 5, 10]"
-          :key="years"
-          @click="selectYears(years)"
-          >近{{ years }}年</el-button
-        >
-      </el-button-group>
-      <el-date-picker
-        v-model="dateRange"
-        type="daterange"
-        value-format="YYYY-MM-DD"
-        range-separator="至"
-        start-placeholder="开始日期"
-        end-placeholder="结束日期"
-        :clearable="false"
-        @change="loadData"
-      />
-    </div>
-    <el-alert
-      v-if="error"
-      :title="error"
-      type="error"
-      show-icon
-      :closable="false"
-    />
-    <el-skeleton v-if="loading" :rows="8" animated />
-    <el-empty
-      v-else-if="!error && !view.latest"
-      description="暂无同日有效股债利差数据"
-    />
-    <template v-else-if="!error && view.latest">
-      <p class="mb-3 text-sm text-text_color_regular">
-        数据日期：{{ result?.summary.as_of }}（所选区间最新交集日）
+      <p v-if="result?.summary.as_of" class="text-xs text-text_color_regular">
+        数据截至
+        <time :datetime="result.summary.as_of">{{ result.summary.as_of }}</time>
       </p>
-      <el-row :gutter="16">
-        <el-col
-          v-for="metric in metrics"
-          :key="metric.label"
-          :xs="24"
-          :sm="12"
-          :lg="6"
-          class="mb-4"
+    </header>
+
+    <div
+      v-if="view.latest"
+      class="mb-5 grid gap-4 rounded-xl bg-(--el-fill-color-light) p-4 md:grid-cols-[minmax(12rem,1fr)_2.5fr] md:items-center"
+    >
+      <div
+        class="border-b border-(--el-border-color-light) pb-4 md:border-r md:border-b-0 md:pb-0"
+      >
+        <p class="text-sm text-text_color_regular">最新利差</p>
+        <p
+          class="mt-1 text-3xl/tight font-semibold text-(--el-color-primary) tabular-nums sm:text-4xl"
         >
-          <div class="rounded-lg border border-(--el-border-color-light) p-4">
-            <div class="text-sm text-text_color_regular">
-              {{ metric.label }}
-            </div>
-            <div class="mt-2 text-xl font-semibold">
-              {{ metric.value }}
-              <span class="text-sm font-normal">{{ metric.unit }}</span>
-            </div>
-          </div>
-        </el-col>
-      </el-row>
-      <el-row :gutter="16">
-        <el-col
+          {{ view.latest.value }}
+          <span class="text-xs font-normal text-text_color_regular"
+            >个百分点</span
+          >
+        </p>
+      </div>
+      <dl class="grid grid-cols-3 gap-2 md:pl-2">
+        <div v-for="metric in metrics" :key="metric.label">
+          <dt class="text-xs text-text_color_regular">{{ metric.label }}</dt>
+          <dd class="mt-1 text-lg font-semibold tabular-nums">
+            {{ metric.value }}
+            <span class="text-xs font-normal text-text_color_regular">{{
+              metric.unit
+            }}</span>
+          </dd>
+        </div>
+      </dl>
+    </div>
+
+    <section class="rounded-xl border border-(--el-border-color-light)">
+      <div
+        class="flex-bc flex-wrap gap-3 border-b border-(--el-border-color-light) p-3 sm:px-4"
+      >
+        <h3 class="text-sm font-semibold">历史走势</h3>
+        <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <el-button-group aria-label="快捷日期范围">
+            <el-button
+              v-for="{ years, start } in yearRanges"
+              :key="years"
+              size="small"
+              :type="activeStart === start ? 'primary' : 'default'"
+              :plain="activeStart === start"
+              :aria-pressed="activeStart === start"
+              @click="selectRange(start)"
+              >近{{ years }}年</el-button
+            >
+          </el-button-group>
+          <el-button size="small" :loading="loading" @click="loadData"
+            >刷新</el-button
+          >
+          <el-date-picker
+            v-model="dateRange"
+            class="w-full! sm:w-60!"
+            size="small"
+            type="daterange"
+            value-format="YYYY-MM-DD"
+            range-separator="至"
+            start-placeholder="开始日期"
+            end-placeholder="结束日期"
+            :clearable="false"
+            @change="loadData"
+          />
+        </div>
+      </div>
+      <div class="p-2 sm:px-4 sm:pb-3">
+        <el-alert
+          v-if="error"
+          :title="error"
+          type="error"
+          show-icon
+          :closable="false"
+        />
+        <el-skeleton v-else-if="loading" :rows="8" class="px-2 py-4" animated />
+        <el-empty
+          v-else-if="!view.latest"
+          description="暂无同日有效股债利差数据"
+        />
+        <template v-else>
+          <Hs300SpreadChart
+            :dates="view.dates"
+            :spread="view.spread"
+            :index="view.index"
+            :mean="view.mean"
+            :upper="view.upper"
+            :lower="view.lower"
+          />
+          <p class="mt-2 px-2 text-xs/relaxed text-text_color_regular">
+            上下轨为 2.5 年均线 ± 2 倍标准差，历史覆盖不足时留空。
+          </p>
+        </template>
+      </div>
+    </section>
+
+    <template v-if="view.latest">
+      <div class="mt-4 grid gap-3 md:grid-cols-2">
+        <div
           v-for="window in windows"
           :key="window.label"
-          :xs="24"
-          :md="12"
-          class="mb-4"
+          class="rounded-lg border border-(--el-border-color-light) px-4 py-3"
         >
-          <div class="rounded-lg border border-(--el-border-color-light) p-4">
-            <div class="text-sm text-text_color_regular">
-              {{ window.label }}
-            </div>
-            <div class="mt-2 text-xl font-semibold">
-              {{ percentileText(window.value) }}
-            </div>
-            <p class="mt-2 text-xs text-text_color_regular">
-              样本 {{ window.value?.sample_start ?? "--" }} 至
-              {{ window.value?.sample_end ?? "--" }} ·
-              {{ window.value?.sample_count ?? 0 }}/{{
-                window.value?.expected_count ?? 0
-              }}
-              个交易日 · 覆盖 {{ window.value?.coverage_percent ?? "--" }}%
-            </p>
+          <div class="flex flex-wrap items-baseline justify-between gap-1">
+            <span class="text-sm text-text_color_regular">{{
+              window.label
+            }}</span>
+            <span class="text-lg font-semibold tabular-nums">{{
+              percentileText(window.value)
+            }}</span>
           </div>
-        </el-col>
-      </el-row>
-      <Hs300SpreadChart
-        :dates="view.dates"
-        :spread="view.spread"
-        :index="view.index"
-      />
+          <el-progress
+            v-if="
+              window.value?.status === 'available' &&
+              window.value.rank_percent !== null
+            "
+            class="mt-2"
+            :aria-label="window.label"
+            :percentage="Number(window.value.rank_percent)"
+            :show-text="false"
+            :stroke-width="4"
+          />
+          <p class="mt-2 text-xs/relaxed text-text_color_regular">
+            样本 {{ window.value?.sample_start ?? "--" }} 至
+            {{ window.value?.sample_end ?? "--" }} ·
+            {{ window.value?.sample_count ?? 0 }}/{{
+              window.value?.expected_count ?? 0
+            }}
+            个交易日 · 覆盖 {{ window.value?.coverage_percent ?? "--" }}%
+          </p>
+        </div>
+      </div>
       <p class="mt-3 text-xs text-text_color_regular">
-        分位基于完整5年/10年利差历史；高分位表示利差处于自身历史高位。盈利收益率不等于投资回报，历史位置不构成确定买卖信号。
+        分位表示利差在所示历史窗口中的位置。
       </p>
     </template>
   </el-card>

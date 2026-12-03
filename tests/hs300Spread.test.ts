@@ -49,6 +49,28 @@ test("aligns the spread and index with explicit null gaps", () => {
   assert.equal(buildHs300View().latest, null);
 });
 
+test("aligns rolling bands and preserves gaps and insufficient history", () => {
+  const response = result();
+  const [point] = response.series.observations;
+  response.end_date = "2026-09-04";
+  response.expected_trade_dates.push("2026-09-03", "2026-09-04");
+  response.series.observations = [
+    { ...point, rolling_band: null },
+    {
+      ...point,
+      date: "2026-09-03",
+      rolling_band: { mean: "5.1234", upper: "7.1234", lower: "3.1234" }
+    },
+    { ...point, date: "2026-09-04" }
+  ];
+
+  const view = buildHs300View(response);
+  assert.deepEqual(view.mean, [null, null, 5.1234, null]);
+  assert.deepEqual(view.upper, [null, null, 7.1234, null]);
+  assert.deepEqual(view.lower, [null, null, 3.1234, null]);
+  assert.deepEqual(view.spread, [6.3333, null, 6.3333, 6.3333]);
+});
+
 test("does not turn missing or malformed values into zeros", () => {
   for (const value of [undefined, null, "", true, Infinity, "NaN"])
     assert.equal(finiteChartValue(value), null);

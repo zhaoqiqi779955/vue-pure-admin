@@ -117,8 +117,9 @@ menus:
   pureDashboard: Data Dashboard
   pureZhongxinShort: Core Data
   pureMacroLiquidity: Macro Liquidity
-  pureIndustryResearch: Industry Research
-  pureHogCycle: Hog Cycle
+  pureHongKongMarket: Hong Kong Market
+  pureComparison: Comparison Dashboard
+  pureDividendIndex: Dividend Index
   pureScheduler: Data Update Records
   pureSchedulerTasks: Data Update Records
   pureLogin: Login
@@ -351,3 +352,105 @@ fearGreed:
     slightGreed: Slight greed
     greed: Greed
     extremeGreed: Extreme greed
+hongKongMarket:
+  heading: USD rates and Hang Seng Internet and TECH indexes
+  dailyTrend: Daily trends
+  range: Chart date range
+  customRange: Custom range
+  chooseDate: View date
+  all: All
+  recentYears: Last {years} years
+  to: to
+  start: Start date
+  end: End date
+  query: Query
+  retry: Retry
+  points: points
+  missing: Missing observation
+  closed: HK market closed
+  backtest: Official backtest
+  error: Failed to load Hong Kong market data. Please retry.
+  empty: No Hong Kong market data in the selected range
+  indexAxis: Index (points)
+  rateAxis: USD rate (%)
+  axesNote: Both Hong Kong indexes use trading-day closes. The USD rate is the midpoint of the federal funds target range.
+  backtestNote: HSTECH launched on 2020-07-27. Where available, earlier official backtest values use a dashed line.
+  missingNote: Shading marks the 2016–2018 period with gaps in Hang Seng Internet closes. Hover, select a date, or use the chart's arrow keys to inspect individual dates.
+  shortSeries:
+    hsiii: Hang Seng Internet
+    hstech: Hang Seng TECH
+    usd_rate: USD rate
+  series:
+    hsiii: Hang Seng Internet & IT Index (HSIII)
+    hstech: Hang Seng TECH (HSTECH)
+    usd_rate: US federal funds target midpoint
+
+dividendIndex:
+  heading: Dividend Index
+  dailyTrend: CSI Dividend Low Volatility Index H30269 · Daily trend
+  to: to
+  range: Date range
+  all: All
+  recentYears: "{years}Y"
+  customRange: Custom
+  chooseDate: Choose date
+  start: Start date
+  end: End date
+  query: Apply
+  error: Failed to load dividend index data. Please try again.
+  retry: Retry
+  empty: No dividend index data
+  missing: No data
+  points: pts
+  indexAxis: H30269 close (left axis)
+  rateAxis: Dividend yield (right axis)
+  axesNote: The left axis shows the H30269 close. The right axis shows D/P1 and D/P2 dividend yields (%) on their original bases.
+  missingNote: Missing yields remain gaps, without zero filling or interpolation. Dates without a record show “No data”; no market closure or collection failure is inferred.
+  series:
+    index_level: H30269 close
+    dividend_yield_percent: D/P1 yield
+    dividend_yield_dp2_percent: D/P2 yield
+  shortSeries:
+    index_level: H30269
+    dividend_yield_percent: D/P1
+    dividend_yield_dp2_percent: D/P2
+
+comparison:
+  heading: Comparison Dashboard
+  sharedNote: Named panels are shared across this deployment and devices. Save changes explicitly.
+  settings: Panel settings
+  panel: Saved panel
+  draft: Unsaved draft
+  newPanel: New panel
+  reload: Load latest version
+  name: Panel name
+  namePlaceholder: Name this comparison
+  save: Save
+  copy: Copy as new panel
+  copyName: Name the copy of the indicators and range currently being edited.
+  copySuffix: Copy
+  nameRequired: Enter a panel name
+  saved: Saved
+  unsaved: Unsaved changes
+  discard: Switching will discard unsaved changes. Continue?
+  continue: Continue
+  cancel: Cancel
+  conflict: Another device changed this panel. Your edits are retained. Copy them to a new panel or load the latest version.
+  indicators: Compare indicators
+  selectIndicators: Search and select daily indicators
+  unitLimit: Compare original values using at most two units. Remove a unit group before adding a third.
+  date: Inspect date
+  closed: Market closed
+  missing: No data
+  empty: No observations for these indicators and range
+  error: Unable to load data. Please retry.
+  retry: Retry
+  saveError: Unable to save. Your edits are retained. Please retry.
+  panelUnavailable: This panel is unavailable. Refresh the list.
+  chartNote: Units determine the left and right axes. Lines span market closures and break at missing data. Readouts show observations for the selected day. Ctrl-scroll to zoom; arrow keys to inspect dates.
+  ranges:
+    all: All
+    5y: 5 years
+    3y: 3 years
+    1y: 1 year
+    custom: Custom

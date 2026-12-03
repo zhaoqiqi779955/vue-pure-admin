@@ -117,8 +117,9 @@ menus:
   pureDashboard: 数据看板
   pureZhongxinShort: 核心数据
   pureMacroLiquidity: 宏观流动性
-  pureIndustryResearch: 行业研究
-  pureHogCycle: 生猪周期
+  pureHongKongMarket: 港股市场
+  pureComparison: 通用看板
+  pureDividendIndex: 红利指数
   pureScheduler: 数据更新记录
   pureSchedulerTasks: 数据更新记录
   pureLogin: 登录
@@ -351,3 +352,105 @@ fearGreed:
     slightGreed: 偏贪婪
     greed: 贪婪
     extremeGreed: 极度贪婪
+hongKongMarket:
+  heading: 美元利率与恒生互联网、恒生科技指数
+  dailyTrend: 日频走势
+  range: 图表时间范围
+  customRange: 自定义区间
+  chooseDate: 查看日期
+  all: 全部
+  recentYears: 近{years}年
+  to: 至
+  start: 开始日期
+  end: 结束日期
+  query: 查询
+  retry: 重试
+  points: 点
+  missing: 观测缺失
+  closed: 港股休市
+  backtest: 官方回溯
+  error: 港股市场数据加载失败，请稍后重试
+  empty: 所选日期范围暂无港股市场数据
+  indexAxis: 指数（点）
+  rateAxis: 美元利率（%）
+  axesNote: 两项指数按港股交易日收盘点位绘制。美元利率取美联储联邦基金目标区间中点。
+  backtestNote: 恒生科技于 2020-07-27 发布。发布前的官方回溯数据在有记录时以虚线显示。
+  missingNote: 灰底标出恒生互联网日线部分缺失的 2016 至 2018 年。可悬停、选择日期，或在图上用方向键逐日查看。
+  shortSeries:
+    hsiii: 恒生互联网
+    hstech: 恒生科技
+    usd_rate: 美元利率
+  series:
+    hsiii: 恒生互联网科技业指数（HSIII）
+    hstech: 恒生科技（HSTECH）
+    usd_rate: 美元联邦基金目标中点
+
+dividendIndex:
+  heading: 红利指数
+  dailyTrend: 中证红利低波动指数 H30269 · 日度走势
+  to: 至
+  range: 时间范围
+  all: 全部
+  recentYears: 近 {years} 年
+  customRange: 自定义
+  chooseDate: 选择日期
+  start: 开始日期
+  end: 结束日期
+  query: 查询
+  error: 红利指数数据加载失败，请稍后重试。
+  retry: 重试
+  empty: 暂无红利指数数据
+  missing: 无数据
+  points: 点
+  indexAxis: H30269 收盘点位（左轴）
+  rateAxis: 股息率（右轴）
+  axesNote: 左轴为 H30269 收盘点位，右轴为 D/P1、D/P2 股息率（%）。两条股息率均按原始口径展示。
+  missingNote: 缺失股息率保留空缺，不补零或插值。所选日期无记录时显示“无数据”；休市与采集缺失不作推定。
+  series:
+    index_level: H30269 收盘点位
+    dividend_yield_percent: D/P1 股息率
+    dividend_yield_dp2_percent: D/P2 股息率
+  shortSeries:
+    index_level: H30269
+    dividend_yield_percent: D/P1
+    dividend_yield_dp2_percent: D/P2
+
+comparison:
+  heading: 通用看板
+  sharedNote: 本部署共享命名面板，可在不同设备打开；修改后请显式保存。
+  settings: 面板设置
+  panel: 已保存面板
+  draft: 未保存草稿
+  newPanel: 新建面板
+  reload: 读取最新版本
+  name: 面板名称
+  namePlaceholder: 为当前比较命名
+  save: 保存
+  copy: 复制为新面板
+  copyName: 输入副本名称，将复制当前编辑中的指标和区间。
+  copySuffix: 副本
+  nameRequired: 请输入面板名称
+  saved: 已保存
+  unsaved: 有未保存修改
+  discard: 切换将丢弃当前未保存修改，是否继续？
+  continue: 继续
+  cancel: 取消
+  conflict: 其他设备已修改此面板。当前编辑仍然保留，可复制为新面板，或读取最新版本。
+  indicators: 比较指标
+  selectIndicators: 搜索并选择日频指标
+  unitLimit: 原值比较最多使用两种单位；添加第三种单位前，请移除已有单位组。
+  date: 查看日期
+  closed: 休市
+  missing: 无数据
+  empty: 当前指标和区间暂无有效数据
+  error: 数据读取失败，请重试
+  retry: 重试
+  saveError: 保存失败，当前编辑已保留，请重试
+  panelUnavailable: 此面板已不可用，请刷新列表
+  chartNote: 按单位自动分配左右轴。休市日可连跨，无数据处断线；读数仅显示当日观测。按住 Ctrl 滚轮缩放，左右键逐日查看。
+  ranges:
+    all: 全部
+    5y: 近5年
+    3y: 近3年
+    1y: 近1年
+    custom: 自定义

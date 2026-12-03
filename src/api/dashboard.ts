@@ -110,41 +110,6 @@ export type MarketCoreDataResult = {
   items: MarketCoreDataItem[];
 };
 
-export type TrinDataItem = {
-  date: string;
-  source: string;
-  quality: "fresh";
-  collected_at: string;
-  trin: number | null;
-  advancing_count: number;
-  declining_count: number;
-  advancing_volume_shares: number;
-  declining_volume_shares: number;
-  flat_count: number;
-  suspended_count: number;
-  universe_count: number;
-  market_date: string;
-  calculation_version: string;
-  undefined_reason: string | null;
-  sources: Record<string, unknown>;
-};
-
-export type TrinDataResult = {
-  start_date: string;
-  end_date: string;
-  expected_trade_dates: string[];
-  items: TrinDataItem[];
-};
-
-type TrinDailyResult = Omit<TrinDataResult, "items"> & {
-  data_type: "trin";
-  items: Array<
-    Pick<TrinDataItem, "date" | "source" | "quality" | "collected_at"> & {
-      value: Omit<TrinDataItem, "date" | "source" | "quality" | "collected_at">;
-    }
-  >;
-};
-
 export type AShareBuffettIndicatorDataParams = {
   start_date: string;
   end_date: string;
@@ -260,7 +225,14 @@ export type CoreETFDataResult = {
   items: CoreETFDataItem[];
 };
 
-export type CoreETFMarketIndexCode = "000016" | "000300" | "000905" | "HSTECH";
+export type CoreETFMarketIndexCode =
+  | "000016"
+  | "000300"
+  | "000905"
+  | "000852"
+  | "000688"
+  | "399006"
+  | "HSTECH";
 
 export type CoreETFMarketStatsMember = {
   code: string;
@@ -292,7 +264,14 @@ export type CoreETFMarketStatsItem = {
   quality: "fresh";
   collected_at: string;
   value: {
-    indices: Record<CoreETFMarketIndexCode, CoreETFMarketStatsIndex>;
+    indices: Record<
+      Exclude<CoreETFMarketIndexCode, "000852" | "000688" | "399006">,
+      CoreETFMarketStatsIndex
+    > & {
+      "000852"?: CoreETFMarketStatsIndex;
+      "000688"?: CoreETFMarketStatsIndex;
+      "399006"?: CoreETFMarketStatsIndex;
+    };
     universe_version: string;
     calculation_version: string;
     sources: Record<string, string>;
@@ -310,6 +289,7 @@ export type CoreETFMarketStatsResult = {
 export type DividendLowVolSources = {
   index_level: string;
   dividend_yield: string;
+  dividend_yield_dp2?: string;
 };
 
 export type DividendLowVolDataItem = {
@@ -325,6 +305,7 @@ export type DividendLowVolDataItem = {
   dividend_yield_percent: number;
   dividend_yield_date: string;
   dividend_yield_basis: "D/P1";
+  dividend_yield_dp2_percent?: number | null;
   sources: DividendLowVolSources;
 };
 
@@ -498,25 +479,19 @@ export type MacroMarketResult = {
   series: MacroMarketSeries[];
 };
 
-export type DividendYieldSpreadParams = {
+export type Hs300DateRangeParams = {
   start_date: string;
   end_date: string;
 };
 
-/** 派生序列：红利低波股息率(D/P1) - 中债 10Y 收益率，单位为百分点。 */
-export type DividendYieldSpreadSeries = {
+/** 沪深 300 股债利差序列，单位为百分点。 */
+export type Hs300SpreadSeries = {
   code: string;
   name: string;
   category: string;
   unit: string;
   methodology: string;
   observations: MacroMarketObservation[];
-};
-
-export type DividendYieldSpreadResult = {
-  start_date: string;
-  end_date: string;
-  series: DividendYieldSpreadSeries;
 };
 
 export type Hs300ValuationValue = {
@@ -537,6 +512,7 @@ export type Hs300SpreadObservation = Omit<
   "metadata"
 > & {
   metadata: Record<string, unknown>;
+  rolling_band?: { mean: string; upper: string; lower: string } | null;
 };
 
 export type Hs300SpreadPercentile = {
@@ -555,7 +531,7 @@ export type Hs300SpreadResult = {
   start_date: string;
   end_date: string;
   expected_trade_dates: string[];
-  series: Omit<DividendYieldSpreadSeries, "observations"> & {
+  series: Omit<Hs300SpreadSeries, "observations"> & {
     observations: Hs300SpreadObservation[];
   };
   summary: {
@@ -565,7 +541,7 @@ export type Hs300SpreadResult = {
   };
 };
 
-export const getHs300Valuation = (params: DividendYieldSpreadParams) =>
+export const getHs300Valuation = (params: Hs300DateRangeParams) =>
   http.request<{
     items: Array<{
       date: string;
@@ -578,7 +554,7 @@ export const getHs300Valuation = (params: DividendYieldSpreadParams) =>
     params: { ...params, data_type: "hs300_valuation" }
   });
 
-export const getHs300Spread = (params: DividendYieldSpreadParams) =>
+export const getHs300Spread = (params: Hs300DateRangeParams) =>
   http.request<Hs300SpreadResult>(
     "get",
     "/api/dashboard/daily/hs300-equity-bond-spread",
@@ -648,14 +624,6 @@ export const getMacroMarket = (params: {
   http.request<MacroMarketResult>("get", "/api/dashboard/daily/macro-markets", {
     params
   });
-
-/** 派生指标：红利低波股息率(D/P1) - 中债 10Y 收益率（单位：百分点）。 */
-export const getDividendYieldSpread = (params: DividendYieldSpreadParams) =>
-  http.request<DividendYieldSpreadResult>(
-    "get",
-    "/api/dashboard/daily/dividend-yield-spread",
-    { params }
-  );
 
 export const submitMoneySupplyUpdate = (params: {
   start_month: string;
@@ -732,25 +700,6 @@ export const getMarketCoreData = async (params: MarketCoreDataParams) => {
   } satisfies MarketCoreDataResult;
 };
 
-/** 沪深 A 股 TRIN：保留原始输入及未定义值。 */
-export const getTrinData = async (params: {
-  start_date: string;
-  end_date: string;
-}) => {
-  const result = await http.request<TrinDailyResult>(
-    "get",
-    "/api/dashboard/daily",
-    { params: { ...params, data_type: "trin" } }
-  );
-
-  return {
-    start_date: result.start_date,
-    end_date: result.end_date,
-    expected_trade_dates: result.expected_trade_dates,
-    items: result.items.map(({ value, ...item }) => ({ ...item, ...value }))
-  } satisfies TrinDataResult;
-};
-
 /** A 股巴菲特指标：适配日度数据面板的独立审计快照响应。 */
 export const getAShareBuffettIndicatorData = async (
   params: AShareBuffettIndicatorDataParams
@@ -798,13 +747,13 @@ export const getCoreETFData = (params: CoreETFDataParams) => {
   });
 };
 
-/** 四类核心指数 ETF 的全市场同日份额与成交额。 */
+/** 七类核心指数 ETF 的全市场同日份额与成交额。 */
 export const getCoreETFMarketStats = (params: CoreETFDataParams) =>
   http.request<CoreETFMarketStatsResult>("get", "/api/dashboard/daily", {
     params: { ...params, data_type: "core_etf_market_stats" }
   });
 
-/** 红利低波指数点位与 D/P1 股息率 */
+/** 红利低波指数点位与股息率。 */
 export const getDividendLowVolData = async (
   params: DividendLowVolDataParams
 ) => {
@@ -843,3 +792,29 @@ export const getMarketIndicesData = async (params: MarketIndicesDataParams) => {
     }))
   } satisfies MarketIndicesDataResult;
 };
+
+export type HongKongMarketParams = {
+  start_date: string;
+  end_date: string;
+};
+
+export type HongKongMarketItem = {
+  date: string;
+  hsiii: number | null;
+  hstech: number | null;
+  usd_rate: number | null;
+  dxy?: number | null;
+  hk_market_open: boolean;
+};
+
+export type HongKongMarketResult = HongKongMarketParams & {
+  items: HongKongMarketItem[];
+};
+
+/** 港股指数、美元利率与 DXY 原始点位，含全部自然日。 */
+export const getHongKongMarket = (params: HongKongMarketParams) =>
+  http.request<HongKongMarketResult>(
+    "get",
+    "/api/dashboard/daily/hong-kong-market",
+    { params }
+  );

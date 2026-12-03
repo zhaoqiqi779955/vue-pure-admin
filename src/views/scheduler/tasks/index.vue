@@ -6,10 +6,6 @@ import { PureTableBar } from "@/components/RePureTableBar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { message } from "@/utils/message";
 import {
-  getShanghaiDate,
-  isTrinUpdateRangeAllowed
-} from "@/views/dashboard/zhongxin-short/trin";
-import {
   submitMissingDateScan,
   submitDataUpdateRun,
   type DataUpdateRunItem,
@@ -55,16 +51,6 @@ const submitRules: FormRules<SubmitForm> = {
         }
 
         const [startDate, endDate] = value;
-        if (submitForm.data_type === "trin") {
-          if (!isTrinUpdateRangeAllowed(value)) {
-            callback(
-              new Error("请选择不晚于上海时区今天、最多 366 天的日期区间")
-            );
-            return;
-          }
-          callback();
-          return;
-        }
         if (dayjs(endDate).isAfter(dayjs(), "day")) {
           callback(new Error("结束日期不能晚于今天"));
           return;
@@ -119,7 +105,6 @@ async function openSubmitDialog(row?: DataUpdateRunItem) {
   submitForm.targetDateRange = row
     ? [row.target_start_date, row.target_end_date]
     : [];
-  handleSubmitDataTypeChange();
   submitDialogVisible.value = true;
   await nextTick();
   submitFormRef.value?.clearValidate();
@@ -127,13 +112,6 @@ async function openSubmitDialog(row?: DataUpdateRunItem) {
 
 function disabledFutureDate(date: Date) {
   return dayjs(date).isAfter(dayjs(), "day");
-}
-
-function handleSubmitDataTypeChange() {
-  if (submitForm.data_type === "trin" && !submitForm.targetDateRange.length) {
-    const today = getShanghaiDate();
-    submitForm.targetDateRange = [today, today];
-  }
 }
 
 async function handleSubmit() {
@@ -402,7 +380,6 @@ async function handleRepairMissingDates() {
             v-model="submitForm.data_type"
             placeholder="请选择数据类型"
             class="w-full!"
-            @change="handleSubmitDataTypeChange"
           >
             <el-option
               v-for="item in dataTypeOptions"
@@ -426,11 +403,7 @@ async function handleRepairMissingDates() {
           />
         </el-form-item>
         <el-alert
-          :title="
-            submitForm.data_type === 'trin'
-              ? 'TRIN 支持历史日期区间补采；当日请在收盘后更新，休市日自动跳过。'
-              : '提交后任务将异步执行，可在记录列表中查看进度。'
-          "
+          title="提交后任务将异步执行，可在记录列表中查看进度。"
           type="info"
           :closable="false"
           show-icon

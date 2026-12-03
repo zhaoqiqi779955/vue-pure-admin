@@ -7,7 +7,8 @@ import {
 } from "@/api/dashboard";
 import {
   buildCoreETFMarketStatsView,
-  coreETFMarketIndices
+  coreETFMarketIndices,
+  coreETFShareIndices
 } from "../coreETFMarketStats";
 import CoreETFLineChart from "./CoreETFLineChart.vue";
 
@@ -20,11 +21,41 @@ const loading = ref(false);
 const errorMessage = ref("");
 let requestId = 0;
 const view = computed(() => buildCoreETFMarketStatsView(result.value));
+const chartIndices = {
+  shareSeries: coreETFShareIndices,
+  turnoverSeries: coreETFMarketIndices
+};
+const selectedIndexNames = ref({
+  shareSeries: coreETFShareIndices.map(index => index.name),
+  turnoverSeries: coreETFMarketIndices.map(index => index.name)
+});
+const trendCharts = (
+  [
+    { key: "shareSeries", title: "总基金份额趋势（亿份）", unit: "亿份" },
+    { key: "turnoverSeries", title: "每日成交额趋势（亿元）", unit: "亿元" }
+  ] as const
+).map(chart => ({
+  ...chart,
+  series: computed(() =>
+    view.value[chart.key].filter(series =>
+      selectedIndexNames.value[chart.key].includes(series.name)
+    )
+  )
+}));
 const updatedAt = computed(() =>
   view.value.latest?.collected_at
     ? dayjs(view.value.latest.collected_at).format("YYYY-MM-DD HH:mm:ss")
     : "-"
 );
+
+function handleCheckAllChange(
+  key: keyof typeof selectedIndexNames.value,
+  checked: boolean
+) {
+  selectedIndexNames.value[key] = checked
+    ? chartIndices[key].map(index => index.name)
+    : [];
+}
 
 async function loadData() {
   const currentRequest = ++requestId;
@@ -59,7 +90,7 @@ onBeforeUnmount(() => requestId++);
       <div>
         <h2 class="text-lg font-medium">核心ETF全市场统计</h2>
         <p class="mt-1 text-sm text-text_color_regular">
-          沪深上市、被动跟踪上证50、沪深300、中证500、恒生科技原始指数的ETF。
+          沪深上市、被动跟踪上证50、沪深300、中证500、中证1000、科创50、创业板指、恒生科技原始指数的ETF。
         </p>
       </div>
       <el-button :loading="loading" @click="loadData">刷新</el-button>
@@ -86,14 +117,14 @@ onBeforeUnmount(() => requestId++);
       :closable="false"
     />
     <el-empty
-      v-else-if="!view.latest"
+      v-else-if="!view.latest && !view.hasShareData"
       description="所选区间暂无完整的核心ETF全市场统计"
     />
     <template v-else>
-      <p class="mb-4 text-sm text-text_color_regular">
+      <p v-if="view.latest" class="mb-4 text-sm text-text_color_regular">
         统计日期：{{ view.latest.date }} · 最近更新：{{ updatedAt }}
       </p>
-      <el-row :gutter="16">
+      <el-row v-if="view.latest" :gutter="16">
         <el-col
           v-for="index in coreETFMarketIndices"
           :key="index.code"
@@ -134,20 +165,51 @@ onBeforeUnmount(() => requestId++);
         默认展示最近一年；缺失交易日以断点显示，休市日不计入横轴。
       </p>
       <el-row :gutter="16">
-        <el-col :xs="24" :lg="12" class="mb-4">
-          <div class="font-medium">总基金份额趋势（亿份）</div>
-          <CoreETFLineChart
-            :dates="view.dates"
-            :series="view.shareSeries"
-            unit="亿份"
+        <el-col
+          v-for="chart in trendCharts"
+          :key="chart.key"
+          :xs="24"
+          :lg="12"
+          class="mb-4"
+        >
+          <div class="mb-3 font-medium">{{ chart.title }}</div>
+          <div class="mb-3 flex flex-wrap items-start gap-x-4 gap-y-2">
+            <el-checkbox
+              :model-value="
+                selectedIndexNames[chart.key].length ===
+                chartIndices[chart.key].length
+              "
+              :indeterminate="
+                selectedIndexNames[chart.key].length > 0 &&
+                selectedIndexNames[chart.key].length <
+                  chartIndices[chart.key].length
+              "
+              @change="checked => handleCheckAllChange(chart.key, !!checked)"
+            >
+              全选
+            </el-checkbox>
+            <el-checkbox-group
+              v-model="selectedIndexNames[chart.key]"
+              class="flex flex-wrap gap-x-4"
+            >
+              <el-checkbox
+                v-for="index in chartIndices[chart.key]"
+                :key="index.code"
+                :value="index.name"
+              >
+                {{ index.name }}（{{ index.code }}）
+              </el-checkbox>
+            </el-checkbox-group>
+          </div>
+          <el-empty
+            v-if="!selectedIndexNames[chart.key].length"
+            description="请选择至少一个指数"
           />
-        </el-col>
-        <el-col :xs="24" :lg="12" class="mb-4">
-          <div class="font-medium">每日成交额趋势（亿元）</div>
           <CoreETFLineChart
+            v-else
             :dates="view.dates"
-            :series="view.turnoverSeries"
-            unit="亿元"
+            :series="chart.series.value"
+            :unit="chart.unit"
           />
         </el-col>
       </el-row>

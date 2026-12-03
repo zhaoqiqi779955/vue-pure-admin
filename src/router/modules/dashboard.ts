@@ -14,6 +14,14 @@ export default {
   },
   children: [
     {
+      path: "/dashboard/comparison",
+      name: "DashboardComparison",
+      component: () => import("@/views/dashboard/comparison/index.vue"),
+      meta: {
+        title: $t("menus.pureComparison")
+      }
+    },
+    {
       path: "/dashboard/core-data",
       name: "DashboardZhongxinShort",
       component: () => import("@/views/dashboard/zhongxin-short/index.vue"),
@@ -35,6 +43,22 @@ export default {
       component: () => import("@/views/dashboard/macro-liquidity/index.vue"),
       meta: {
         title: $t("menus.pureMacroLiquidity")
+      }
+    },
+    {
+      path: "/dashboard/hong-kong-market",
+      name: "DashboardHongKongMarket",
+      component: () => import("@/views/dashboard/hong-kong-market/index.vue"),
+      meta: {
+        title: $t("menus.pureHongKongMarket")
+      }
+    },
+    {
+      path: "/dashboard/dividend-index",
+      name: "DashboardDividendIndex",
+      component: () => import("@/views/dashboard/dividend-index/index.vue"),
+      meta: {
+        title: $t("menus.pureDividendIndex")
       }
     },
     {

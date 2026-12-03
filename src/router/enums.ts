@@ -2,7 +2,6 @@
 
 const home = 0, // 平台规定只有 home 路由的 rank 才能为 0 ，所以后端在返回 rank 的时候需要从非 0 开始
   dashboard = 1,
-  industryResearch = 2,
   scheduler = 3,
   chatai = 4,
   vueflow = 5,
@@ -62,6 +61,5 @@ export {
   guide,
   menuoverflow,
   dashboard,
-  industryResearch,
   scheduler
 };

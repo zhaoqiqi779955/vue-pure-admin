@@ -5,7 +5,6 @@ export type DataUpdateType =
   | "core_etf"
   | "core_etf_market_stats"
   | "market_core"
-  | "trin"
   | "market_indices"
   | "zhongxin_future"
   | "dividend_low_vol"
